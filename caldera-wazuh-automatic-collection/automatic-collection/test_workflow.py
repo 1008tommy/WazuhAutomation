@@ -377,6 +377,61 @@ class RegressionTests(unittest.TestCase):
         self.assertEqual(correlate(tagged_report('T1057'),partial,'002',archives=export([],True))['results'][0]['outcome'],'not_assessable')
 
 class OrchestrationTests(unittest.TestCase):
+    def test_host_mapping_selects_each_vm_and_preserves_single_vm_default(self):
+        import collect_operation
+        config={'windows_host':'Test','wazuh_agent_id':'004',
+                'wazuh_agent_ids':{'Test':'004','NASHUA':'005'}}
+        self.assertEqual(collect_operation.collection_targets(report(), config), [('Test','004')])
+        self.assertEqual(collect_operation.collection_targets(report(),
+            {'windows_host':'Test','wazuh_agent_id':'004'}), [('Test','004')])
+        rep=report()
+        rep['host_group'].append({'paw':'b','host':'NASHUA','host_ip_addrs':['10.0.0.2']})
+        second=copy.deepcopy(rep['steps']['a']['steps'][0]); second['link_id']='two'
+        rep['steps']['b']={'steps':[second]}
+        self.assertEqual(collect_operation.collection_targets(rep, config),
+                         [('Test','004'),('NASHUA','005')])
+        self.assertEqual(collect_operation.collection_targets(rep, config, 'nashua'),
+                         [('NASHUA','005')])
+        with self.assertRaisesRegex(ValueError, 'No Wazuh agent ID configured'):
+            collect_operation.collection_targets(rep,
+                dict(config, wazuh_agent_ids={'Test':'004'}))
+
+    def test_two_host_operation_writes_separate_agent_scoped_runs(self):
+        import argparse
+        import collect_operation
+        from unittest.mock import MagicMock
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            config=root/'config.json'
+            config.write_text(json.dumps({'caldera_url':'http://lab:8888','wazuh_host':'lab',
+                'windows_host':'Test','wazuh_agent_id':'004',
+                'wazuh_agent_ids':{'Test':'004','NASHUA':'005'},'collection_quiet_seconds':0}))
+            args=argparse.Namespace(config=config,list=False,
+                operation='338ef596-0594-4935-9938-d8485c33c8f1',out=root/'run')
+            rep=report()
+            rep['host_group'].append({'paw':'b','host':'NASHUA','host_ip_addrs':['10.0.0.2']})
+            second=copy.deepcopy(rep['steps']['a']['steps'][0]); second['link_id']='two'
+            rep['steps']['b']={'steps':[second]}
+            def snapshot(agent, archive=False):
+                data=export([], archive); data['agent_id']=agent
+                data['agent_watermark']=END; data['queue_alert_rule_ids']=[]
+                return json.dumps(data)
+            outputs=[str(datetime.now(timezone.utc).timestamp()),snapshot('004'),snapshot('004',True),
+                     str(datetime.now(timezone.utc).timestamp()),snapshot('005'),snapshot('005',True)]
+            with patch.object(collect_operation,'api',return_value=rep), \
+                 patch.object(collect_operation,'connect',return_value=MagicMock()), \
+                 patch.object(collect_operation.getpass,'getpass',return_value='synthetic-test-only'), \
+                 patch.object(collect_operation,'remote',side_effect=outputs), \
+                 patch.object(collect_operation,'select_window',return_value=(
+                     remote_collect.stamp(START),remote_collect.stamp(END),[])), \
+                 patch.object(collect_operation.subprocess,'run',return_value=MagicMock(returncode=0)):
+                collect_operation.run(args)
+            for folder, host, agent in [('run-test-004','Test','004'),
+                                        ('run-nashua-005','NASHUA','005')]:
+                metadata=json.loads((root/folder/'run-metadata.json').read_text())
+                self.assertEqual((metadata['windows_host'],metadata['wazuh_agent_id']),
+                                 (host,agent))
+
     def test_one_run_writes_both_sources_and_results(self):
         import argparse
         import collect_operation

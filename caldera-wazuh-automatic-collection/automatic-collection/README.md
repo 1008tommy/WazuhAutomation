@@ -30,6 +30,15 @@ Prerequisites in the lab: Caldera running in tmux, the scenario bundle installed
 - **Rebuild the static report:** `python build_dashboard.py` writes `dashboard/index.html` (a
   self-contained, air-gapped page), a combined CSV and an ATT&CK Navigator layer.
 
+For a lab with more than one Windows endpoint, set `wazuh_agent_ids` in `config.json` to a
+hostname-to-Wazuh-ID map, for example `{"SCRANTON": "004", "NASHUA": "005"}`. The collector
+reads the CALDERA operation report and selects the matching ID for each host with steps. A
+single-host operation keeps its usual one-run output; an operation with both hosts produces
+one run folder per host, each with its own evidence and scoring. `--host NASHUA` collects only
+that host when needed. The existing `windows_host` and `wazuh_agent_id` remain the default for
+the single-endpoint website and for configurations without this map. Unknown operation hosts
+stop collection instead of being assigned an unrelated agent ID.
+
 In **Results**, picking a scenario narrows the Run dropdown to its runs and clears an incompatible
 run selection. Picking a run automatically shows its scenario and restores the full run list, so you
 can jump directly to another run. The Scenario dropdown always lists all scenarios with saved runs. **All runs** keeps the current scenario; **All scenarios** clears both selections.

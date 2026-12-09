@@ -5,6 +5,9 @@
   "wazuh_user": "labadmin",
   "windows_host": "WIN11-TEST01",
   "wazuh_agent_id": "001",
+  "wazuh_agent_ids": {
+    "WIN11-TEST01": "001"
+  },
   "before_seconds": 30,
   "after_seconds": 90,
   "ingestion_grace_seconds": 30,

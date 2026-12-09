@@ -5,6 +5,7 @@ import getpass
 import hashlib
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -79,6 +80,62 @@ def select_window(report, host, before=30, after=90):
     if (end-start).total_seconds() > 86400:
         raise ValueError("Operation window exceeds this pilot's one-day limit")
     return start, end, steps
+
+def operation_hosts(report):
+    """Return hosts with scored steps, in the order they appear in the report."""
+    paw_hosts = {item["paw"]: item["host"] for item in report.get("host_group", [])
+                 if item.get("paw") and item.get("host")}
+    hosts = {}
+    for paw, group in report.get("steps", {}).items():
+        if not group.get("steps"):
+            continue
+        host = paw_hosts.get(paw)
+        if not host:
+            raise ValueError(f"No CALDERA hostname for agent {paw}; cannot select a Wazuh agent")
+        hosts.setdefault(host.casefold(), host)
+    if not hosts:
+        raise ValueError("Operation has no scored steps")
+    return list(hosts.values())
+
+def collection_targets(report, config, selected_host=None):
+    """Pair each operation host with its Wazuh agent ID, refusing unknown hosts."""
+    hosts = operation_hosts(report)
+    if selected_host:
+        hosts = [host for host in hosts if host.casefold() == selected_host.casefold()]
+        if not hosts:
+            raise ValueError(f"Host {selected_host!r} has no steps in this operation")
+    mapping = config.get("wazuh_agent_ids")
+    if mapping is None:
+        default_host = config["windows_host"]
+        hosts = [host for host in hosts if host.casefold() == default_host.casefold()]
+        if not hosts:
+            raise ValueError(f"No operation steps found for configured Windows host {default_host!r}")
+        return [(hosts[0], str(config["wazuh_agent_id"]))]
+    if not isinstance(mapping, dict) or not mapping:
+        raise ValueError("wazuh_agent_ids must be a nonempty host-to-agent-ID object")
+    by_host = {}
+    for host, agent_id in mapping.items():
+        if not isinstance(host, str) or not host.strip() or not isinstance(agent_id, str) or not agent_id.isdigit():
+            raise ValueError("wazuh_agent_ids needs hostnames and quoted numeric agent IDs")
+        folded = host.casefold()
+        if folded in by_host:
+            raise ValueError(f"Duplicate hostname in wazuh_agent_ids: {host}")
+        by_host[folded] = agent_id
+    targets = []
+    for host in hosts:
+        agent_id = by_host.get(host.casefold())
+        if agent_id is None and host.casefold() == config.get("windows_host", "").casefold():
+            agent_id = str(config["wazuh_agent_id"])
+        if agent_id is None:
+            raise ValueError(f"No Wazuh agent ID configured for operation host {host!r}")
+        targets.append((host, agent_id))
+    return targets
+
+def output_dir(base, host, agent_id, multiple):
+    if not multiple:
+        return base
+    slug = re.sub(r"[^a-z0-9]+", "-", host.casefold()).strip("-") or "host"
+    return base.with_name(f"{base.name}-{slug}-{agent_id}")
 
 def connect(config):
     try:
@@ -171,6 +228,17 @@ def run(args):
             for s in group["steps"]:
                 if collect_times.get(str(s.get("link_id"))):
                     s["collect"] = collect_times[str(s.get("link_id"))]
+    targets = collection_targets(report, config, getattr(args, "host", None))
+    base = args.out or Path("runs") / (datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")+"-"+operation[:8])
+    for host, agent_id in targets:
+        target_config = dict(config, windows_host=host, wazuh_agent_id=agent_id)
+        target_args = argparse.Namespace(config=args.config,
+            out=output_dir(base, host, agent_id, len(targets) > 1))
+        print(f"Collecting {host} with Wazuh agent {agent_id}", flush=True)
+        collect_target(target_args, target_config, url, key, operation, report, links,
+                       original_steps, cleanup_link_ids)
+
+def collect_target(args, config, url, key, operation, report, links, original_steps, cleanup_link_ids):
     before, after = int(config.get("before_seconds",30)), int(config.get("after_seconds",90))
     grace = int(config.get("ingestion_grace_seconds",30))
     if min(before, after, grace) < 0:
@@ -267,7 +335,7 @@ def run(args):
     if original_steps != json.dumps(latest.get("steps"), sort_keys=True) or report.get("finish") != latest.get("finish"):
         raise ValueError("Operation changed while collecting; retry once it is finalized")
 
-    root = args.out or Path("runs") / (datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")+"-"+operation[:8])
+    root = args.out
     root.mkdir(parents=True, exist_ok=False)
     save(root/"caldera-report.json", report)
     save(root/"caldera-links.json", links if isinstance(links, list) else [])
@@ -313,6 +381,7 @@ def main():
     p.add_argument("--list", action="store_true", help="List operation IDs without changing them")
     p.add_argument("--operation")
     p.add_argument("--out", type=Path)
+    p.add_argument("--host", help="Collect only this operation host when several hosts are present")
     args = p.parse_args()
     try:
         run(args)
