@@ -25,6 +25,31 @@ def normalize(value):
 def valid_pid(value):
     return str(value).isdigit() and int(value) > 0
 
+
+def same_windows_host(observed, expected):
+    """Accept a short name and its FQDN, but never two different FQDNs."""
+    observed = str(observed or "").strip().rstrip(".").casefold()
+    expected = str(expected or "").strip().rstrip(".").casefold()
+    if not observed or not expected:
+        return False
+    if observed == expected:
+        return True
+    if "." in observed and "." in expected:
+        return False
+    return observed.split(".", 1)[0] == expected.split(".", 1)[0]
+
+
+def reported_rtlo_pid(step):
+    """Use only the PID explicitly reported by a successful RTLO lab step."""
+    if step.get("status") != 0 or step.get("attack", {}).get("technique_id") != "T1036.002":
+        return None
+    output = step.get("output")
+    if not isinstance(output, dict):
+        return None
+    pids = set(re.findall(r"(?m)^[ \t]*Started PID ([1-9][0-9]*)[ \t]*$",
+                          output.get("stdout") or ""))
+    return pids.pop() if len(pids) == 1 else None
+
 # Harness artifacts to exclude from scoring (P6): PowerShell writes
 # __PSScriptPolicyTest_*.ps1 on every executor start, and rule 92213 fires on it.
 HARNESS_RULE_IDS = {"92213"}
@@ -59,6 +84,8 @@ def technique_match_kind(step_technique, alert_mitre):
 def collection_complete(collected, archives, window_end):
     """Never score missed unless collection is verified complete (CLAUDE hard rule)."""
     if not archives or archives.get("collection_status") != "success":
+        return False
+    if collected.get("incomplete_tail_files") or archives.get("incomplete_tail_files"):
         return False
     watermark = collected.get("agent_watermark")
     if not watermark or time_value(watermark) < window_end:
@@ -170,7 +197,7 @@ def _match_records(report, collected, agent_id, window_seconds=120, host_filter=
             # Prefer the computer recorded by Windows; retain the agent name
             # fallback for older exports without that field.
             computer = system.get("computer") or agent.get("name", "")
-            if str(computer).casefold() != str(host.get("host", "")).casefold():
+            if not same_windows_host(computer, host.get("host")):
                 continue
             if host.get("host_ip_addrs") and agent.get("ip") not in host["host_ip_addrs"]:
                 continue
@@ -206,6 +233,10 @@ def _match_records(report, collected, agent_id, window_seconds=120, host_filter=
                     relation = "executor_process"
                 elif str(ev.get("parentProcessId")) == str(pid) and command in normalize(ev.get("parentCommandLine", "")):
                     relation = "direct_child"
+                elif (reported_rtlo_pid(step) == str(ev.get("parentProcessId"))
+                      and "\u202e" in str(ev.get("parentImage", ""))
+                      and started <= event_time):
+                    relation = "reported_rtlo_process_child"
             elif event_id == "11":
                 output = step.get("output")
                 output_path = output.get("stdout", "") if isinstance(output, dict) else ""
@@ -235,6 +266,9 @@ def _match_records(report, collected, agent_id, window_seconds=120, host_filter=
                 elif relation == "file_created_by_executor":
                     matched_on = ["agent_id", "hostname", "host_ip_if_present", "event_time_window",
                                   "executor_pid", "exact_output_file_path", "sysmon_file_create"]
+                elif relation == "reported_rtlo_process_child":
+                    matched_on = ["agent_id", "hostname", "host_ip_if_present", "event_time_window",
+                                  "reported_rtlo_pid", "rtlo_parent_image", "sysmon_process_create"]
                 elif relation == "powershell_scriptblock":
                     matched_on = ["agent_id", "hostname", "host_ip_if_present", "event_time_window",
                                   "scriptblock_process_id"]
@@ -350,13 +384,14 @@ def correlate(report, collected, agent_id, window_seconds=120, host_filter=None,
             raise ValueError("Archive agent differs from requested agent")
         if any(time_value(archives[k]) != time_value(collected[k]) for k in ("start", "end")):
             raise ValueError("Alert and archive windows differ")
-        if archive_status not in {"success", "unavailable", "error"}:
+        if archive_status not in {"success", "partial", "unavailable", "error"}:
             raise ValueError("Invalid archive collection status")
-        if archive_status == "success":
-            adapted = dict(archives, alerts=archives.get("events"), alert_count=archives.get("event_count"))
+        if archive_status in {"success", "partial"}:
+            adapted = dict(archives, collection_status="success",
+                           alerts=archives.get("events"), alert_count=archives.get("event_count"))
             archive_result = _match_records(report, adapted, agent_id, window_seconds, host_filter)
     result["schema_version"] = "0.5"
-    result["matcher_scope"] = "Sysmon process creation (executor, child, scheduled-task action, reported T1105/T1036.003 file creation) and PowerShell 4104 script blocks; harness artifacts excluded; five-outcome scoring; prevention not assessed"
+    result["matcher_scope"] = "Sysmon process creation (executor, direct child, reported RTLO child, scheduled-task action, reported T1105/T1036.003 file creation) and PowerShell 4104 script blocks; harness artifacts excluded; five-outcome scoring; prevention not assessed"
     result["archive_collection_status"] = archive_status
     result["archive_collection_error"] = archives.get("error") if archives else None
     result["unmatched_archive_indices"] = archive_result["unmatched_alert_indices"] if archive_result else []
@@ -364,11 +399,15 @@ def correlate(report, collected, agent_id, window_seconds=120, host_filter=None,
         "Related alerts do not establish technique-specific recognition.",
         "Archive matches confirm only the matched process or file-creation events, not complete procedure telemetry.",
         "Scheduled-task action matching requires a successful same-agent task creation, a successful /Run step, an exact action command, and the Task Scheduler service parent.",
-        "Grandchildren and other event types are outside this matcher scope.",
+        "Other grandchildren and other event types are outside this matcher scope.",
         "Archive and alert counts overlap and must not be added as unique event counts."
     ])
     window_end = time_value(collected["end"])
-    complete = collection_complete(collected, archives, window_end)
+    complete = (collection_complete(collected, archives, window_end)
+                and report.get("caldera_agent_output_available") is not False)
+    if report.get("caldera_agent_output_available") is False:
+        result["limitations"].append(
+            "CALDERA omitted agent output because its full report failed; unmatched steps cannot be scored as missed.")
     harness = ";".join(sorted(set(result.get("harness_rule_ids", []))))
     for index, row in enumerate(result["results"]):
         evidence = []
@@ -395,8 +434,10 @@ def correlate(report, collected, agent_id, window_seconds=120, host_filter=None,
         row["archive_evidence"] = evidence
         row["alert_interpretation"] = "related_alert_observed" if row["matched_alert_count"] else "no_unique_alert_match"
         row["notes"].append("Event collection and alert detection are evaluated separately.")
+        if report.get("caldera_agent_output_available") is False:
+            row["notes"].append("CALDERA agent output was unavailable; execution details may be incomplete.")
         if archive_status != "success":
-            row["notes"].append("Archive evidence unavailable: " + str(archive_status))
+            row["notes"].append("Archive evidence incomplete or unavailable: " + str(archive_status))
         alert_unique = [e for e in row["evidence"] if not e["ambiguous"]]
         if not (valid_pid(row.get("caldera_pid")) and row["detection"] != "not_assessable") \
                 or any(e["ambiguous"] for e in row["evidence"]):

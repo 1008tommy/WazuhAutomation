@@ -25,17 +25,39 @@ def api(base, key, path, body=None):
     return client.get(path) if body is None else client.post(path, body)
 
 
+def operation_report(base, key, operation):
+    """Use CALDERA's output-free report if malformed agent output breaks report()."""
+    path = f"operations/{quote(operation)}/report"
+    report = api(base, key, path, {"enable_agent_output": True})
+    if isinstance(report, dict):
+        report["caldera_agent_output_available"] = True
+        return report
+    report = api(base, key, path, {"enable_agent_output": False})
+    if not isinstance(report, dict):
+        raise ValueError("CALDERA returned no report even with agent output disabled; inspect the CALDERA server traceback")
+    report["caldera_agent_output_available"] = False
+    print("CALDERA could not include agent output; collecting the report without it. "
+          "Steps without matching evidence will not be scored as missed.", flush=True)
+    return report
+
+
 def archive_snapshot(client, command, sudo_password, agent, start, end):
-    try:
-        return json.loads(remote(client, command + " --source archives", sudo_password))
-    except (ValueError, OSError, EOFError) as error:
-        return {
-            "collection_status": "error", "agent_id": str(agent),
-            "start": start.isoformat(), "end": end.isoformat(),
-            "source": "/var/ossec/logs/archives", "event_count": 0, "events": [],
-            "files_scanned": [], "error": str(error),
-            "collected_at": datetime.now(timezone.utc).isoformat()
-        }
+    for attempt in range(3):
+        try:
+            snapshot = json.loads(remote(client, command + " --source archives", sudo_password))
+        except (ValueError, OSError, EOFError) as error:
+            return {
+                "collection_status": "error", "agent_id": str(agent),
+                "start": start.isoformat(), "end": end.isoformat(),
+                "source": "/var/ossec/logs/archives", "event_count": 0, "events": [],
+                "files_scanned": [], "error": str(error),
+                "collected_at": datetime.now(timezone.utc).isoformat()
+            }
+        if snapshot.get("collection_status") != "partial" or attempt == 2:
+            return snapshot
+        if attempt == 0:
+            print("Archive snapshot is partial; retrying after the active write settles.", flush=True)
+        time.sleep(1)
 
 
 def past_window(watermark, end):
@@ -207,9 +229,7 @@ def run(args):
     if not args.operation:
         raise ValueError("Supply --operation ID or --list")
     operation = str(uuid.UUID(args.operation))
-    report = api(url, key, f"operations/{quote(operation)}/report", {"enable_agent_output": True})
-    if not isinstance(report, dict):
-        raise ValueError("CALDERA returned no report")
+    report = operation_report(url, key, operation)
     original_steps = json.dumps(report.get("steps"), sort_keys=True)   # snapshot before P5 filtering
     # P5: fetch the links, drop cleanup links from scoring, prefer link.collect as the step start.
     links = api(url, key, f"operations/{quote(operation)}/links")
@@ -324,14 +344,18 @@ def collect_target(args, config, url, key, operation, report, links, original_st
                   ", ".join(archives["incomplete_tail_files"]), flush=True)
         if archives.get("collection_status") != "success":
             print("Archive evidence unavailable:", archives.get("error", "unknown reason"))
-        complete = assess_collection_complete(collected, archives, end)
+        complete = (assess_collection_complete(collected, archives, end)
+                    and report["caldera_agent_output_available"])
         print("Collection complete:", complete, "| stop reason:", stop_reason, flush=True)
     finally:
         client.close()
     if collected.get("collection_status") != "success":
         raise ValueError("Remote collection did not succeed")
     # Refetch: refuse to correlate a report that changed during collection.
-    latest = api(url, key, f"operations/{operation}/report", {"enable_agent_output": True})
+    latest = api(url, key, f"operations/{quote(operation)}/report",
+                 {"enable_agent_output": report["caldera_agent_output_available"]})
+    if not isinstance(latest, dict):
+        raise ValueError("CALDERA report became unavailable while collecting; retry once it is finalized")
     if original_steps != json.dumps(latest.get("steps"), sort_keys=True) or report.get("finish") != latest.get("finish"):
         raise ValueError("Operation changed while collecting; retry once it is finalized")
 
@@ -351,6 +375,7 @@ def collect_target(args, config, url, key, operation, report, links, original_st
         "archive_watermark": archives.get("agent_watermark"),
         "collection_stop_reason": stop_reason,
         "collection_complete": complete,
+        "caldera_agent_output_available": report["caldera_agent_output_available"],
         "queue_alert_rule_ids": collected.get("queue_alert_rule_ids", []),
         "cleanup_link_ids": sorted(cleanup_link_ids),
         "collected_at": collected.get("collected_at"),
@@ -360,6 +385,8 @@ def collect_target(args, config, url, key, operation, report, links, original_st
                         "Only configured endpoint is evaluated; all raw report steps are preserved."],
         "archive_collection_status": archives.get("collection_status"),
         "archive_incomplete_tail_files": archives.get("incomplete_tail_files", []),
+        "archive_malformed_record_count": archives.get("malformed_record_count", 0),
+        "archive_malformed_records": archives.get("malformed_records", []),
         "wazuh_host": config["wazuh_host"],
         "config_path": str(args.config.resolve()),
         "collector_sha256": hashlib.sha256(program).hexdigest(),

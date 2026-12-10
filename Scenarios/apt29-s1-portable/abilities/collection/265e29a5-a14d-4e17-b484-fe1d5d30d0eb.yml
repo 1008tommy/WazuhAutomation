@@ -1,0 +1,18 @@
+- requirements: []
+  name: Screen Capture Lab (T1113)
+  description: Native API call(s) were used to collect a screenshot.
+  tactic: collection
+  technique_id: T1113
+  technique_name: Screen Capture
+  executors:
+  - cleanup: []
+    timeout: 60
+    platform: windows
+    name: psh
+    payloads:
+    - Get-Screenshot.ps1
+    parsers: []
+    command: 'Import-Module .\Get-Screenshot.ps1 -Verbose -Force -ErrorAction Stop;
+      $shot = Get-Screenshot; if (-not $shot) { throw ''No screenshot data returned''
+      }; Write-Output ("Screenshot captured; base64 characters: " + $shot.Length);'
+  id: 265e29a5-a14d-4e17-b484-fe1d5d30d0eb

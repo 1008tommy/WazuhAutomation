@@ -1,0 +1,266 @@
+{
+  "schema_version": 1,
+  "source_archive_sha256": "3f88d2dc52623b190bca5d099249459cb0880d95507b2dc39be6765b53558812",
+  "records": [
+    {
+      "id": "265e29a5-a14d-4e17-b484-fe1d5d30d0eb",
+      "name": "Screen Capture Lab (T1113)",
+      "origin": "custom",
+      "source_path": "data/abilities/collection/265e29a5-a14d-4e17-b484-fe1d5d30d0eb.yml",
+      "sha256": "afa88b27b4bcb45729fd9283d5b879db636987cd0f68ceb649d08460488047f7",
+      "declared_payloads": [
+        "Get-Screenshot.ps1"
+      ]
+    },
+    {
+      "id": "451aa111-e0f2-4499-a6fb-3f0363fc4b42",
+      "name": "APT29 S1 PowerShell collection via cmd - lab",
+      "origin": "custom",
+      "source_path": "data/abilities/collection/451aa111-e0f2-4499-a6fb-3f0363fc4b42.yml",
+      "sha256": "16bd0ca3d74c43b6dd67117a8563392fd8452011d6d363f6211163e0351b93a7",
+      "declared_payloads": []
+    },
+    {
+      "id": "53e7c7b6-e063-4e58-8211-6354911a48f5",
+      "name": "APT29 S1 RTLO Sandcat - lab",
+      "origin": "custom",
+      "source_path": "data/abilities/defense-evasion/53e7c7b6-e063-4e58-8211-6354911a48f5.yml",
+      "sha256": "cf5c49650e157ab1cfd2e32d86bbf095cf9a3425950144fd3d20ba19924888c4",
+      "declared_payloads": [
+        "apt29-lab-sandcat.scr"
+      ]
+    },
+    {
+      "id": "daf90351-8294-42ed-87d6-4ea7a9f49f1f",
+      "name": "Artifact Cleanup - Delete Staged Files Lab",
+      "origin": "custom",
+      "source_path": "data/abilities/defense-evasion/daf90351-8294-42ed-87d6-4ea7a9f49f1f.yml",
+      "sha256": "9729bc14b8f4fa138eca0246ec44c993216f3b7711a1ab66a2b5719fcb52f652",
+      "declared_payloads": []
+    },
+    {
+      "id": "ed19a626-edc2-484c-a6e0-d0863ef7723b",
+      "name": "Artifact Cleanup Lab",
+      "origin": "custom",
+      "source_path": "data/abilities/defensive-evasion/ed19a626-edc2-484c-a6e0-d0863ef7723b.yml",
+      "sha256": "3fa8e2a40777b37709c8cf822bae87295d9732f17948735995d20b7436b67e67",
+      "declared_payloads": []
+    },
+    {
+      "id": "c6ad7488-69a4-4155-96ca-5f728d82bdab",
+      "name": "Automated document collection Lab (T1119)",
+      "origin": "custom",
+      "source_path": "data/abilities/execution/c6ad7488-69a4-4155-96ca-5f728d82bdab.yml",
+      "sha256": "f0a15e8ea4a36c8171a686bb6c0d3bcef706793e42975863edc667be6d325b6b",
+      "declared_payloads": [
+        "rar.exe"
+      ]
+    },
+    {
+      "id": "d18e2fa9-3c4a-4486-b685-9e398785d3e7",
+      "name": "APT29 S1 Identify Current User - Local Lab",
+      "origin": "custom",
+      "source_path": "data/abilities/execution/d18e2fa9-3c4a-4486-b685-9e398785d3e7.yml",
+      "sha256": "3082ea92e39096ecaadadee965879cd2a4675d958806017d7c404fb663dc9559",
+      "declared_payloads": []
+    },
+    {
+      "id": "49af4d9b-f104-470d-887b-a53385527fc9",
+      "name": "Data from staged file and Exfiltration over C2 Channel Lab Part 2",
+      "origin": "custom",
+      "source_path": "data/abilities/exfiltration/49af4d9b-f104-470d-887b-a53385527fc9.yml",
+      "sha256": "d418043b4759eb5a5e91e66d9d859ff1392cb7f3169868a0fceda426a20e681e",
+      "declared_payloads": [
+        "upload.ps1"
+      ]
+    },
+    {
+      "id": "9a44ec0a-b7e6-48e3-b5b5-355da3641089",
+      "name": "Data from staged file (T1074) and Exfiltration over C2 Channel (T1041) Lab",
+      "origin": "custom",
+      "source_path": "data/abilities/exfiltration/9a44ec0a-b7e6-48e3-b5b5-355da3641089.yml",
+      "sha256": "ef1117e4a8538b79972540d4b1a56af7cadbbed8996d3b3e3f9bc19ed928a5e3",
+      "declared_payloads": [
+        "upload.ps1"
+      ]
+    },
+    {
+      "id": "b695dda1-e263-4218-aa73-7aad6dffa8f1",
+      "name": "Data from staged file and Exfiltration over C2 Channel Lab",
+      "origin": "custom",
+      "source_path": "data/abilities/exfiltration/b695dda1-e263-4218-aa73-7aad6dffa8f1.yml",
+      "sha256": "edaa303cc0ac4ad2fb833f6562108f5f8f8d718b052e9cea964a711678c5fd3a",
+      "declared_payloads": [
+        "upload.ps1"
+      ]
+    },
+    {
+      "id": "25c04fee-301f-48b2-a7dc-0a77eda66091",
+      "name": "Copy Sandcat File Lab",
+      "origin": "custom",
+      "source_path": "data/abilities/lateral-movement/25c04fee-301f-48b2-a7dc-0a77eda66091.yml",
+      "sha256": "525e9cbda3bbb7a5bd6fae0e4d6eabd45bef527c76d916751c35275df97b4ba4",
+      "declared_payloads": [
+        "sandcat.go-windows"
+      ]
+    },
+    {
+      "id": "0dde133f-d358-432f-8684-0942c778703b",
+      "name": "Planting Modified Sysinternals Utilities Lab",
+      "origin": "custom",
+      "source_path": "data/abilities/stage-capabilities/0dde133f-d358-432f-8684-0942c778703b.yml",
+      "sha256": "a28920733a7be4817e761d5e0ba7c3f6fa8108f10ddd69aa556bb3988952ece9",
+      "declared_payloads": [
+        "Modified-SysInternalsSuite.zip"
+      ]
+    },
+    {
+      "id": "a81ea4ad-bc9f-49a7-82d4-4466df641487",
+      "name": "Screen Capturing",
+      "origin": "emu_plugin",
+      "source_path": "plugins/emu/data/abilities/collection/a81ea4ad-bc9f-49a7-82d4-4466df641487.yml",
+      "sha256": "242d0eb2fce0fbcf07826c73e8f95f4ffee0c9a20a83d765d98291e1a50dcda5",
+      "declared_payloads": []
+    },
+    {
+      "id": "db28f68d-e8b8-46e6-b680-642570d4b257",
+      "name": "Automated Collection (T1119) - Input Capture (T1417)",
+      "origin": "emu_plugin",
+      "source_path": "plugins/emu/data/abilities/collection/db28f68d-e8b8-46e6-b680-642570d4b257.yml",
+      "sha256": "c06bb8175b814dd05f3ffade922a14f2e567c9a6d349a7075f3325631dd5b0db",
+      "declared_payloads": []
+    },
+    {
+      "id": "ee4c2eab-be57-434c-a32c-14b77360301a",
+      "name": "Automated Collection (T1119) - Clipboard (T1115)",
+      "origin": "emu_plugin",
+      "source_path": "plugins/emu/data/abilities/collection/ee4c2eab-be57-434c-a32c-14b77360301a.yml",
+      "sha256": "c9da2d9f195686c58dc505f14802327a8f5cb705e8bac175f9de6816c7ce0b9a",
+      "declared_payloads": []
+    },
+    {
+      "id": "c4f4b13c-87b6-498c-b814-93570173068c",
+      "name": "Credentials In Files (T1081) - Private Keys Extraction",
+      "origin": "emu_plugin",
+      "source_path": "plugins/emu/data/abilities/credential-access/c4f4b13c-87b6-498c-b814-93570173068c.yml",
+      "sha256": "e1032beca488368641fa499f9fb5daa6ce92bb8763b14f8912e9eca119c5a810",
+      "declared_payloads": [
+        "dmevals.local.pfx"
+      ]
+    },
+    {
+      "id": "e7cab9bb-3e3a-4d93-99cc-3593c1dc8c6d",
+      "name": "Credentials In Files- Chrome",
+      "origin": "emu_plugin",
+      "source_path": "plugins/emu/data/abilities/credential-access/e7cab9bb-3e3a-4d93-99cc-3593c1dc8c6d.yml",
+      "sha256": "7fc79d1aa299d42815e55f58448c10b8f79d441b6bc2180cb568e54719e1c24f",
+      "declared_payloads": []
+    },
+    {
+      "id": "5ff80022-8d85-410b-b868-6c7565b267e5",
+      "name": "Registry Cleanup for UAC Bypass Technique",
+      "origin": "emu_plugin",
+      "source_path": "plugins/emu/data/abilities/defensive-evasion/5ff80022-8d85-410b-b868-6c7565b267e5.yml",
+      "sha256": "6ba51757f8f4564a40fe36eaa3ab0cbd72d20110d174c8c212a9ebf6f9ce39e1",
+      "declared_payloads": []
+    },
+    {
+      "id": "68b588bc-002a-42dc-bac7-9189f944065b",
+      "name": "Staging monkey PNG",
+      "origin": "emu_plugin",
+      "source_path": "plugins/emu/data/abilities/defensive-evasion/68b588bc-002a-42dc-bac7-9189f944065b.yml",
+      "sha256": "d8edfb08601e294eaa36b32b1a0f2ab5ec4dd035b77c079ada88081174fef4ec",
+      "declared_payloads": [
+        "monkey.png"
+      ]
+    },
+    {
+      "id": "9b5b5aec-32ff-4d74-8555-727b50ab15f6",
+      "name": "Artifact Cleanup - Delete Files",
+      "origin": "emu_plugin",
+      "source_path": "plugins/emu/data/abilities/defensive-evasion/9b5b5aec-32ff-4d74-8555-727b50ab15f6.yml",
+      "sha256": "f6219d85aee5ba6d3e0b3bac127e29de877bbba8d05042dfb07f2b9935aad552",
+      "declared_payloads": []
+    },
+    {
+      "id": "a4b14c10-49aa-4ae4-b165-d5a37364fe62",
+      "name": "Staging files for PowerShell module imports",
+      "origin": "emu_plugin",
+      "source_path": "plugins/emu/data/abilities/defensive-evasion/a4b14c10-49aa-4ae4-b165-d5a37364fe62.yml",
+      "sha256": "48834fc0584834bb050cb567e7373dc9e19f5b0486c977e3a3dedc8fcaf3431e",
+      "declared_payloads": []
+    },
+    {
+      "id": "646be6c9-f27a-4f5f-be5d-b8a0317e215f",
+      "name": "Process Discovery",
+      "origin": "emu_plugin",
+      "source_path": "plugins/emu/data/abilities/discovery/646be6c9-f27a-4f5f-be5d-b8a0317e215f.yml",
+      "sha256": "0031d827a2b7032846db38313b0b65634e0edb48c11c1b64354c59e991232704",
+      "declared_payloads": []
+    },
+    {
+      "id": "6f1f4768-7099-45d2-a858-b49dc792234e",
+      "name": "Loading Stage-2 & Performing Discovery",
+      "origin": "emu_plugin",
+      "source_path": "plugins/emu/data/abilities/discovery/6f1f4768-7099-45d2-a858-b49dc792234e.yml",
+      "sha256": "1097a13eefcc6f78536c304cda13bcac8d00d45440a3f415bf8c321145d27d51",
+      "declared_payloads": []
+    },
+    {
+      "id": "d5170a60-3bdc-44e0-9870-a38db5c0cf81",
+      "name": "File and Directory Discovery (T1083)",
+      "origin": "emu_plugin",
+      "source_path": "plugins/emu/data/abilities/discovery/d5170a60-3bdc-44e0-9870-a38db5c0cf81.yml",
+      "sha256": "dd3978e198d11232798a992c663b2efa2e309a65b825f342f33f716a829646c9",
+      "declared_payloads": []
+    },
+    {
+      "id": "95564347-e77a-4a89-b08f-dcafa5468f2c",
+      "name": "Remote System Discovery (T1018)",
+      "origin": "emu_plugin",
+      "source_path": "plugins/emu/data/abilities/execution/95564347-e77a-4a89-b08f-dcafa5468f2c.yml",
+      "sha256": "038b9131bbb182266452b41fc2c2e02019c19f4bdd0c19e718b37361695ac7ff",
+      "declared_payloads": []
+    },
+    {
+      "id": "4b2e9574-b1a7-4b38-95b2-6054ded9c4fe",
+      "name": "Scheduled Task",
+      "origin": "emu_plugin",
+      "source_path": "plugins/emu/data/abilities/impact/4b2e9574-b1a7-4b38-95b2-6054ded9c4fe.yml",
+      "sha256": "26b946d3596588580a877739c35f081fe4ec86542944d299a1780983f51f0070",
+      "declared_payloads": []
+    },
+    {
+      "id": "00446217-53ca-4749-bacd-f41fe189d36e",
+      "name": "Startup Folder Persistence Execution",
+      "origin": "emu_plugin",
+      "source_path": "plugins/emu/data/abilities/lateral-movement/00446217-53ca-4749-bacd-f41fe189d36e.yml",
+      "sha256": "f3a2192ef1d180d96fc4c041f5f8133512492c35319bb09f36f797ff27cdb589",
+      "declared_payloads": []
+    },
+    {
+      "id": "45f18b58-c14f-4b61-a3da-41b67af21429",
+      "name": "Persistent Service 2",
+      "origin": "emu_plugin",
+      "source_path": "plugins/emu/data/abilities/persistence/45f18b58-c14f-4b61-a3da-41b67af21429.yml",
+      "sha256": "3cec71d646bfed1ac74a3279a7dca8738d2e054d832b2aa1966dbb8b06c6031d",
+      "declared_payloads": []
+    },
+    {
+      "id": "9c75155e-21ab-4471-af16-45f3795a313c",
+      "name": "Persistent Service 1",
+      "origin": "emu_plugin",
+      "source_path": "plugins/emu/data/abilities/persistence/9c75155e-21ab-4471-af16-45f3795a313c.yml",
+      "sha256": "92723c348290189e08b7440b31e8ca2a408d1dfcb8bd8049d3b6726b46edb4e7",
+      "declared_payloads": []
+    },
+    {
+      "id": "89e9dffa-8836-4672-8cf3-bebd006d2a2b",
+      "name": "UAC Bypass via Backup Utility",
+      "origin": "emu_plugin",
+      "source_path": "plugins/emu/data/abilities/privilege-escalation/89e9dffa-8836-4672-8cf3-bebd006d2a2b.yml",
+      "sha256": "f0c6cf40e9739976148e1f05e2d161162f4944ad2992471003bea6897e65b84b",
+      "declared_payloads": []
+    }
+  ]
+}

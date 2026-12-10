@@ -5,7 +5,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 import build_dashboard
 import remote_collect
@@ -161,6 +161,33 @@ class RegressionTests(unittest.TestCase):
         e['agent']['name']='Test'
         self.assertEqual(self.result(archives=export([e],True))['matched_archive_event_count'],1)
 
+    def test_short_caldera_host_matches_windows_fqdn_but_not_another_domain(self):
+        e=event(); e['data']['win']['system']['computer']='TEST.apt29.test'
+        self.assertEqual(self.result([e])['detection'],'observed')
+        rep=report(); rep['host_group'][0]['host']='Test.other.test'
+        self.assertEqual(self.result([e],rep=rep)['detection'],'no_matching_alert_observed')
+
+    def test_reported_rtlo_pid_matches_only_its_rtlo_child(self):
+        rep=tagged_report('T1036.002')
+        step=rep['steps']['a']['steps'][0]
+        step['output']={'stdout':'Started PID 5568'}
+        e=event()
+        e['rule']={'id':'92060','mitre':{'id':['T1036.002']}}
+        e['data']['win']['eventdata'].update(
+            processId='3636', parentProcessId='5568',
+            parentImage='C:\\Users\\Public\\APT29Lab\\\u202ecod.3aka3.scr',
+            commandLine='conhost.exe 0xffffffff -ForceV1')
+        row=self.result([e],rep=rep)
+        self.assertEqual((row['detection'],row['outcome'],row['rule_ids']),
+                         ('observed','detected_labelled','92060'))
+        for change in ('wrong_pid','no_rtlo','no_reported_pid'):
+            altered=copy.deepcopy(e); altered_rep=copy.deepcopy(rep)
+            if change=='wrong_pid': altered['data']['win']['eventdata']['parentProcessId']='9999'
+            if change=='no_rtlo': altered['data']['win']['eventdata']['parentImage']='C:\\Users\\Public\\plain.exe'
+            if change=='no_reported_pid': altered_rep['steps']['a']['steps'][0]['output']={'stdout':'started'}
+            self.assertEqual(self.result([altered],rep=altered_rep)['detection'],
+                             'no_matching_alert_observed',change)
+
     def test_agent_id_and_ip_still_required_with_custom_name(self):
         for field, value in (('id','001'),('ip','10.0.0.2')):
             e=event(); e['agent']['name']='CustomEnrollmentName'; e['agent'][field]=value
@@ -237,13 +264,14 @@ class RegressionTests(unittest.TestCase):
 
     def test_rotated_gzip_dedup_and_endpoint_filter(self):
         with tempfile.TemporaryDirectory() as td:
-            root=Path(td); folder=root/'2020'/'Jan'; folder.mkdir(parents=True)
+            root=Path(td); day=remote_collect.stamp(START).astimezone().date()
+            folder=root/str(day.year)/day.strftime('%b'); folder.mkdir(parents=True)
             e=event(); other=copy.deepcopy(e); other['agent']['id']='001'; other['id']='other'
             same_id=copy.deepcopy(e)
             same_id['data']['win']['system']['eventRecordID']='31221'
             same_id['data']['win']['eventdata']['image']=r'C:\BASLab\masquerade-test\lab-helper.exe'
             (root/'archives.json').write_text(json.dumps(e)+'\n'+json.dumps(same_id)+'\n'+json.dumps(other)+'\n')
-            with gzip.open(folder/'ossec-archive-02.json.gz','wt') as f: f.write(json.dumps(e)+'\n')
+            with gzip.open(folder/f'ossec-archive-{day.day:02}.json.gz','wt') as f: f.write(json.dumps(e)+'\n')
             result=remote_collect.collect(root,'002',remote_collect.stamp(START),remote_collect.stamp(END),'archives')
             self.assertEqual(result['event_count'],2)
             self.assertEqual({item['data']['win']['eventdata'].get('image') for item in result['events']},
@@ -255,7 +283,10 @@ class RegressionTests(unittest.TestCase):
             root=Path(td)
             with self.assertRaises(FileNotFoundError): remote_collect.collect(root,'002',remote_collect.stamp(START),remote_collect.stamp(END),'archives')
             (root/'archives.json').write_text('{incomplete')
-            with self.assertRaises(ValueError): remote_collect.collect(root,'002',remote_collect.stamp(START),remote_collect.stamp(END),'archives')
+            result=remote_collect.collect(root,'002',remote_collect.stamp(START),remote_collect.stamp(END),'archives')
+            self.assertEqual(result['collection_status'],'partial')
+            self.assertEqual(result['event_count'],0)
+            self.assertFalse(self.result(archives=result)['collection_complete'])
 
     def test_live_file_partial_tail_keeps_complete_records_and_marks_gap(self):
         with tempfile.TemporaryDirectory() as td:
@@ -263,24 +294,70 @@ class RegressionTests(unittest.TestCase):
             (root/'archives.json').write_text(json.dumps(event())+'\n'+json.dumps(event())[:20])
             result=remote_collect.collect(root,'002',remote_collect.stamp(START),remote_collect.stamp(END),'archives')
             self.assertEqual(result['event_count'],1)
+            self.assertEqual(result['collection_status'],'partial')
             self.assertEqual(result['incomplete_tail_files'],[str(root/'archives.json')])
-            self.assertIn('unfinished_trailing_line_skipped',result['completeness'])
+            self.assertFalse(self.result(archives=result)['collection_complete'])
 
-    def test_malformed_complete_line_and_rotated_tail_still_fail(self):
+    def test_active_dated_archive_tail_is_rechecked_after_write_finishes(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            day=remote_collect.stamp(START).astimezone().date()
+            dated=root/str(day.year)/day.strftime('%b')/f'ossec-archive-{day.day:02}.json'
+            dated.parent.mkdir(parents=True)
+            dated.write_bytes((json.dumps(event())+'\n').encode()+b'{"agent":')
+            first=remote_collect.collect(root,'002',remote_collect.stamp(START),remote_collect.stamp(END),'archives')
+            self.assertEqual(first['collection_status'],'partial')
+            self.assertEqual(first['incomplete_tail_files'],[str(dated)])
+            self.assertEqual(first['malformed_record_count'],0)
+            dated.write_text(json.dumps(event())+'\n')
+            later=remote_collect.collect(root,'002',remote_collect.stamp(START),remote_collect.stamp(END),'archives')
+            self.assertEqual((later['collection_status'],later['event_count']),('success',1))
+
+    def test_malformed_archive_lines_retain_valid_records_but_cannot_claim_completeness(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td)
             (root/'archives.json').write_text(json.dumps(event())+'\n{incomplete\n')
-            with self.assertRaises(ValueError): remote_collect.collect(root,'002',remote_collect.stamp(START),remote_collect.stamp(END),'archives')
+            result=remote_collect.collect(root,'002',remote_collect.stamp(START),remote_collect.stamp(END),'archives')
+            self.assertEqual((result['collection_status'],result['event_count'],result['malformed_record_count']),
+                             ('partial',1,1))
+            self.assertFalse(self.result(archives=result)['collection_complete'])
             (root/'archives.json').unlink()
-            folder=root/'2020'/'Jan'; folder.mkdir(parents=True)
-            (folder/'ossec-archive-02.json').write_text(json.dumps(event())+'\n{incomplete')
-            with self.assertRaises(ValueError): remote_collect.collect(root,'002',remote_collect.stamp(START),remote_collect.stamp(END),'archives')
+            day=remote_collect.stamp(START).astimezone().date()
+            previous=day-timedelta(days=1)
+            old_file=root/str(previous.year)/previous.strftime('%b')/f'ossec-archive-{previous.day:02}.json'
+            current_file=root/str(day.year)/day.strftime('%b')/f'ossec-archive-{day.day:02}.json'
+            old_file.parent.mkdir(parents=True)
+            current_file.parent.mkdir(parents=True,exist_ok=True)
+            old_file.write_bytes(b'\x00'*3898)
+            current_file.write_text(json.dumps(event())+'\n')
+            result=remote_collect.collect(root,'002',remote_collect.stamp(START),remote_collect.stamp(END),'archives')
+            self.assertEqual((result['collection_status'],result['event_count'],result['malformed_record_count']),
+                             ('success',1,0))
+            self.assertNotIn(str(old_file),result['files_scanned'])
+            with current_file.open('ab') as f: f.write(b'\xff\xfe\x00\n')
+            result=remote_collect.collect(root,'002',remote_collect.stamp(START),remote_collect.stamp(END),'archives')
+            self.assertEqual((result['collection_status'],result['event_count'],result['malformed_record_count']),
+                             ('partial',1,1))
+            self.assertEqual(result['malformed_records'][0]['file'],str(current_file))
+            row=self.result([event()],archives=result)
+            self.assertEqual(row['outcome'],'detected_unlabelled')
+            self.assertFalse(row['collection_complete'])
 
-    def test_live_file_complete_record_without_timestamp_still_fails(self):
+    def test_live_file_record_without_timestamp_is_flagged_partial(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td)
             (root/'archives.json').write_text(json.dumps(event())+'\n'+json.dumps({'agent':{'id':'002'}}))
-            with self.assertRaises(ValueError): remote_collect.collect(root,'002',remote_collect.stamp(START),remote_collect.stamp(END),'archives')
+            result=remote_collect.collect(root,'002',remote_collect.stamp(START),remote_collect.stamp(END),'archives')
+            self.assertEqual(result['collection_status'],'partial')
+            self.assertEqual(result['malformed_record_count'],1)
+            self.assertEqual(result['event_count'],1)
+
+    def test_malformed_alert_line_still_fails_closed(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            (root/'alerts.json').write_text(json.dumps(event())+'\n{invalid\n')
+            with self.assertRaises(ValueError):
+                remote_collect.collect(root,'002',remote_collect.stamp(START),remote_collect.stamp(END),'alerts')
 
     def test_event_time_filter_keeps_lagged_alert_and_tracks_watermark(self):
         with tempfile.TemporaryDirectory() as td:
@@ -376,7 +453,68 @@ class RegressionTests(unittest.TestCase):
         partial=export([]); partial['agent_watermark']='2020-01-02T00:04:00+00:00'; partial['queue_alert_rule_ids']=[]
         self.assertEqual(correlate(tagged_report('T1057'),partial,'002',archives=export([],True))['results'][0]['outcome'],'not_assessable')
 
+    def test_missing_caldera_agent_output_prevents_miss_but_preserves_detection(self):
+        rep=tagged_report('T1057'); rep['caldera_agent_output_available']=False
+        done=export([]); done['agent_watermark']='2020-01-02T00:06:00+00:00'; done['queue_alert_rule_ids']=[]
+        result=correlate(rep,done,'002',archives=export([],True))
+        self.assertEqual(result['results'][0]['outcome'],'not_assessable')
+        self.assertFalse(result['results'][0]['collection_complete'])
+        detected=correlate(rep,export([scriptblock_event(mitre='T1057')]),'002',archives=export([],True))
+        self.assertEqual(detected['results'][0]['outcome'],'detected_labelled')
+
 class OrchestrationTests(unittest.TestCase):
+    def test_archive_snapshot_retries_partial_but_never_promotes_persistent_damage(self):
+        import collect_operation
+        start,end=remote_collect.stamp(START),remote_collect.stamp(END)
+        partial=export([],True,'partial')
+        success=export([],True)
+        with patch.object(collect_operation,'remote',side_effect=[json.dumps(partial),json.dumps(success)]) as fetch, \
+             patch.object(collect_operation.time,'sleep') as pause:
+            result=collect_operation.archive_snapshot(object(),'command','test-password','002',start,end)
+        self.assertEqual(result['collection_status'],'success')
+        self.assertEqual(fetch.call_count,2)
+        pause.assert_called_once_with(1)
+        with patch.object(collect_operation,'remote',side_effect=[json.dumps(partial)]*3) as fetch, \
+             patch.object(collect_operation.time,'sleep') as pause:
+            result=collect_operation.archive_snapshot(object(),'command','test-password','002',start,end)
+        self.assertEqual(result['collection_status'],'partial')
+        self.assertEqual(fetch.call_count,3)
+        self.assertEqual(pause.call_count,2)
+
+    def test_malformed_caldera_output_falls_back_to_output_free_report(self):
+        import argparse
+        import collect_operation
+        from unittest.mock import MagicMock
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            config=root/'config.json'
+            config.write_text(json.dumps({'caldera_url':'http://lab:8888','wazuh_host':'lab',
+                'windows_host':'Test','wazuh_agent_id':'002','collection_quiet_seconds':0}))
+            args=argparse.Namespace(config=config,list=False,
+                operation='338ef596-0594-4935-9938-d8485c33c8f1',out=root/'run')
+            calls=[]
+            def caldera_api(base,key,path,body=None):
+                if path.endswith('/links'):
+                    return []
+                calls.append(body['enable_agent_output'])
+                return None if body['enable_agent_output'] else report()
+            alerts=export([]); alerts['agent_watermark']=END; alerts['queue_alert_rule_ids']=[]
+            archives=export([],True)
+            with patch.object(collect_operation,'api',side_effect=caldera_api), \
+                 patch.object(collect_operation,'connect',return_value=MagicMock()), \
+                 patch.object(collect_operation.getpass,'getpass',return_value='synthetic-test-only'), \
+                 patch.object(collect_operation,'remote',side_effect=[str(datetime.now(timezone.utc).timestamp()),
+                     json.dumps(alerts),json.dumps(archives)]), \
+                 patch.object(collect_operation,'select_window',return_value=(
+                     remote_collect.stamp(START),remote_collect.stamp(END),[])):
+                collect_operation.run(args)
+            self.assertEqual(calls,[True,False,False])
+            metadata=json.loads((args.out/'run-metadata.json').read_text())
+            result=json.loads((args.out/'results'/'results.json').read_text())['results'][0]
+            self.assertFalse(metadata['caldera_agent_output_available'])
+            self.assertFalse(metadata['collection_complete'])
+            self.assertEqual(result['outcome'],'not_assessable')
+
     def test_host_mapping_selects_each_vm_and_preserves_single_vm_default(self):
         import collect_operation
         config={'windows_host':'Test','wazuh_agent_id':'004',

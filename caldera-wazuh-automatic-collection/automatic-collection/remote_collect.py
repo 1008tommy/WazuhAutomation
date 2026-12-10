@@ -28,15 +28,30 @@ def collect(root, agent, start, end, source="alerts"):
     # Wazuh standard daily JSON archives plus current alerts.json.
     paths = [root / ("alerts.json" if source == "alerts" else "archives.json")]
     prefix = "ossec-alerts" if source == "alerts" else "ossec-archive"
-    day = (start - timedelta(days=1)).date()
-    last = (end + timedelta(days=1)).date()
+    # Dated files use the Wazuh manager's local calendar day. A file from
+    # before the window's local day cannot contain an event from the window
+    # when endpoint and manager clocks are synchronized. Keep the following
+    # day to allow for delayed ingestion across midnight.
+    day = start.astimezone().date()
+    last = (end + timedelta(days=1)).astimezone().date()
     months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
     while day <= last:
         base = root / str(day.year) / months[day.month-1] / f"{prefix}-{day.day:02}.json"
         paths.extend([base, Path(str(base) + ".gz")])
         day += timedelta(days=1)
     matches, seen, scanned, incomplete_tail_files = [], set(), [], []
+    malformed_records, malformed_record_count = [], 0
     watermark, queue_alert_rule_ids = None, []
+
+    def invalid_record(path, number, error):
+        nonlocal malformed_record_count
+        message = f"Cannot parse {path}, line {number}; retry collection: {error}"
+        if source != "archives":
+            raise ValueError(message) from error
+        malformed_record_count += 1
+        if len(malformed_records) < 20:
+            malformed_records.append({"file": str(path), "line": number, "error": str(error)})
+
     for path in paths:
         if not path.exists():
             continue
@@ -62,22 +77,24 @@ def collect(root, agent, start, end, source="alerts"):
                     continue
                 try:
                     record = json.loads(raw)
-                except json.JSONDecodeError as error:
+                except (ValueError, TypeError) as error:
                     # A live JSONL file may be snapshotted midway through its
-                    # last write. Keep complete records and mark the skipped
-                    # tail; never skip malformed newline-terminated records.
-                    if (path == paths[0] and remaining == 0
-                            and not raw.endswith(b"\n") and complete_lines):
+                    # last write. Retain complete records and flag the gap.
+                    if (remaining == 0 and not raw.endswith(b"\n")
+                            and (path == paths[0] or source == "archives")
+                            and (complete_lines or source == "archives")):
                         incomplete_tail_files.append(str(path))
                         break
-                    raise ValueError(f"Cannot parse {path}, line {number}; retry collection: {error}") from error
-                except (ValueError, TypeError) as error:
-                    raise ValueError(f"Cannot parse {path}, line {number}; retry collection: {error}") from error
+                    invalid_record(path, number, error)
+                    continue
                 try:
+                    if not isinstance(record, dict):
+                        raise TypeError("JSON record is not an object")
                     stamp(record["timestamp"])      # validate the manager time is present and parseable
                     occurred = event_time(record)    # but correlate on the event time, not the lagged manager time
-                except (ValueError, KeyError, TypeError) as error:
-                    raise ValueError(f"Cannot parse {path}, line {number}; retry collection: {error}") from error
+                except (ValueError, KeyError, TypeError, AttributeError) as error:
+                    invalid_record(path, number, error)
+                    continue
                 complete_lines += 1
                 if str(record.get("agent", {}).get("id")) != agent:
                     continue
@@ -100,21 +117,32 @@ def collect(root, agent, start, end, source="alerts"):
     if not scanned:
         raise FileNotFoundError("No Wazuh JSON files found for requested source")
     matches.sort(key=event_time)
-    return {
-        "collection_status": "success", "agent_id": agent,
+    partial = source == "archives" and (malformed_record_count or incomplete_tail_files)
+    result = {
+        "collection_status": "partial" if partial else "success", "agent_id": agent,
         "start": start.isoformat(), "end": end.isoformat(),
         "collected_at": datetime.now(timezone.utc).isoformat(),
         "source": str(root), "files_scanned": scanned,
-        "completeness": ("available_files_only; unfinished_trailing_line_skipped; "
+        "completeness": ("partial; malformed_or_unfinished_records_skipped; absence cannot be established"
+                         if partial else
+                         "available_files_only; unfinished_trailing_line_skipped; "
                          "retention and telemetry health not independently verified"
                          if incomplete_tail_files else
                          "available_files_only; retention and telemetry health not independently verified"),
         "incomplete_tail_files": incomplete_tail_files,
+        "malformed_record_count": malformed_record_count,
+        "malformed_records": malformed_records,
         "agent_watermark": watermark.isoformat() if watermark else None,
         "queue_alert_rule_ids": queue_alert_rule_ids,
         ("alert_count" if source == "alerts" else "event_count"): len(matches),
         ("alerts" if source == "alerts" else "events"): matches,
     }
+    if partial:
+        result["error"] = (f"Skipped {malformed_record_count} malformed archive record(s)"
+                           + (f"; first at {malformed_records[0]['file']}, line {malformed_records[0]['line']}"
+                              if malformed_records else "")
+                           + ("; unfinished current-file tail" if incomplete_tail_files else ""))
+    return result
 
 def main():
     p = argparse.ArgumentParser()

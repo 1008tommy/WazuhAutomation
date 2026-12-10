@@ -1,0 +1,18 @@
+- requirements: []
+  name: APT29 S1 Identify Current User - Local Lab
+  description: Identifies the current user's process session on SCRANTON without WinRM.
+    Local substitute for the original APT29 ability.
+  tactic: execution
+  technique_id: T1059.001
+  technique_name: 'Command and Scripting Interpreter: PowerShell'
+  executors:
+  - cleanup: []
+    timeout: 60
+    platform: windows
+    name: psh
+    payloads: []
+    parsers: []
+    command: Get-Process -IncludeUserName | Select-Object UserName,SessionId | Where-Object
+      { $_.UserName -like "*\$env:USERNAME" } | Sort-Object SessionId -Unique | Select-Object
+      UserName,SessionId -Last 1;
+  id: d18e2fa9-3c4a-4486-b685-9e398785d3e7

@@ -1,0 +1,37 @@
+- tactic: defense-evasion
+  technique_name: 'Indicator Removal on Host: File Deletion'
+  technique_id: T1070.004
+  name: Artifact Cleanup - Delete Staged Files Lab
+  description: Cleanup files related to Operation
+  executors:
+  - name: psh
+    platform: windows
+    command: '$ErrorActionPreference=''Stop'';$tool=Join-Path $env:PUBLIC ''APT29Lab\sdelete64.exe'';if
+      (-not (Test-Path -LiteralPath $tool -PathType Leaf)) { throw "SDelete is missing:
+      $tool" };$targets=@((Join-Path $env:WINDIR ''Temp\Rar.exe''),(Join-Path $env:APPDATA
+      ''working.zip''),(Join-Path $env:USERPROFILE ''Desktop\working.zip''));foreach
+      ($target in $targets) { if (Test-Path -LiteralPath $target -PathType Leaf) {
+      & $tool -accepteula $target;if ($LASTEXITCODE -ne 0) { throw "SDelete failed
+      for $target with exit code $LASTEXITCODE" };Write-Output "Removed: $target"
+      } else { Write-Output "Already absent: $target" } };'
+    code: null
+    language: null
+    build_target: null
+    payloads: []
+    uploads: []
+    timeout: 60
+    parsers: []
+    cleanup: []
+    variations: []
+    additional_info: {}
+  requirements: []
+  privilege: ''
+  repeatable: false
+  buckets:
+  - defense-evasion
+  additional_info: {}
+  access: {}
+  singleton: false
+  plugin: ''
+  delete_payload: true
+  id: daf90351-8294-42ed-87d6-4ea7a9f49f1f

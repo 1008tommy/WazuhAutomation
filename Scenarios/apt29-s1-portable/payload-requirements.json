@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "status": "eight_source_locations_verified_bytes_not_bundled",
+  "payloads": [
+    {
+      "name": "Get-Screenshot.ps1",
+      "used_by": [
+        "265e29a5-a14d-4e17-b484-fe1d5d30d0eb"
+      ],
+      "source_path": "plugins/emu/payloads/Get-Screenshot.ps1",
+      "provisioning": "source_emu_payload"
+    },
+    {
+      "name": "Modified-SysInternalsSuite.zip",
+      "used_by": [
+        "0dde133f-d358-432f-8684-0942c778703b"
+      ],
+      "source_path": "plugins/emu/payloads/Modified-SysInternalsSuite.zip",
+      "provisioning": "source_emu_payload_review_redistribution"
+    },
+    {
+      "name": "apt29-lab-sandcat.scr",
+      "used_by": [
+        "53e7c7b6-e063-4e58-8211-6354911a48f5"
+      ],
+      "source_path": "plugins/emu/payloads/apt29-lab-sandcat.scr",
+      "provisioning": "build_for_destination_server"
+    },
+    {
+      "name": "dmevals.local.pfx",
+      "used_by": [
+        "c4f4b13c-87b6-498c-b814-93570173068c"
+      ],
+      "source_path": "plugins/emu/payloads/dmevals.local.pfx",
+      "provisioning": "generate_synthetic_certificate"
+    },
+    {
+      "name": "monkey.png",
+      "used_by": [
+        "68b588bc-002a-42dc-bac7-9189f944065b"
+      ],
+      "source_path": "plugins/emu/payloads/monkey.png",
+      "provisioning": "source_emu_payload"
+    },
+    {
+      "name": "rar.exe",
+      "used_by": [
+        "c6ad7488-69a4-4155-96ca-5f728d82bdab"
+      ],
+      "source_path": "plugins/emu/payloads/rar.exe",
+      "provisioning": "obtain_under_third_party_terms"
+    },
+    {
+      "name": "sandcat.go-windows",
+      "used_by": [
+        "25c04fee-301f-48b2-a7dc-0a77eda66091"
+      ],
+      "source_path": "plugins/sandcat/payloads/sandcat.go-windows",
+      "provisioning": "build_or_stage_with_sandcat_plugin"
+    },
+    {
+      "name": "upload.ps1",
+      "used_by": [
+        "49af4d9b-f104-470d-887b-a53385527fc9",
+        "9a44ec0a-b7e6-48e3-b5b5-355da3641089",
+        "b695dda1-e263-4218-aa73-7aad6dffa8f1"
+      ],
+      "source_path": "plugins/emu/payloads/upload.ps1",
+      "provisioning": "apply_agent_paw_patch_to_matching_base",
+      "tested_source_sha256": "a76be8ee7b52657af8e50d4f1bc5242d5daeaeff36ca21959a602b6aee39587a",
+      "base_normalized_sha256": "5467470f50f17997630e504b5f77e9b0ebb58329c82482ac3bd6e41152573787",
+      "patched_normalized_sha256": "6c690cc2f0d480de66413b4845dd09d8d918cc766572fc46d93d0fcdf21a8776"
+    }
+  ]
+}

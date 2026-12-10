@@ -6,6 +6,8 @@ This repository contains [CALDERA lab scenarios](Scenarios/README.md), a [portab
 
 The [APT29 isolated lab setup guide](docs/apt29-isolated-lab-setup.md) records the two-host network, VM addresses, Windows domain, built-in Sysmon/Wazuh collection checks, snapshot procedure, and remaining APT29 prerequisites. The installation notes below also document the earlier five-scenario lab.
 
+The [APT29 Scenario 1 portability bundle](Scenarios/apt29-s1-portable/README.md) contains four ordered adversary stages, the lab-created abilities, a shareable fact-source example, and tools for exporting the eight required payloads. Its definitions and source-lab payload archive have passed local checks. Installation and execution on a clean CALDERA server are the remaining validation steps; the private payload archive and real account passwords are not included in Git.
+
 ## CALDERA 5.3.0 lab installation
 
 These are the steps used to set up the isolated Ubuntu CALDERA lab. They are installation notes for a fresh VM; an existing CALDERA server does not need to be reinstalled to use the scenario bundle.

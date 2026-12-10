@@ -16,6 +16,30 @@ collector over SSH, nothing installed on the server) and launches only the lab s
 
 The Caldera API key and the SSH/sudo passwords are entered at hidden prompts, never stored.
 
+If a rotated Wazuh archive contains a malformed JSON line, the collector now retains other
+valid records and marks archive collection `partial`, including the file and line of the error.
+It can still report a positively matched alert, but it will not score an absence as `missed` or
+claim collection was complete. The original Wazuh log is not changed.
+The dated-file scan begins on the Wazuh manager's local calendar day of the window start and
+includes the day after the window end for delayed ingestion. This avoids treating damage in an
+earlier, unrelated daily file as a gap in the current run. It assumes endpoint and manager
+clocks are synchronized.
+When an active dated archive is captured mid-write, the collector flags its unfinished last
+line and retries a partial archive snapshot twice. A line that remains invalid still leaves
+the run marked `partial`.
+
+Windows event hostnames such as `SCRANTON.apt29.test` are matched to CALDERA's short `SCRANTON` name only when the
+Wazuh agent ID and, when available, IP also agree. The RTLO lab step can correlate an alert
+on a child of the agent PID explicitly reported by that successful step when the parent image
+contains the right-to-left override character.
+
+If CALDERA logs `JSONDecodeError: Invalid \\escape` while building an operation report,
+the collector retries with agent output disabled. It still saves the operation steps and
+collects Wazuh evidence. `caldera_agent_output_available: false` in the saved report and
+run metadata records the limitation: positively matched evidence remains visible, while
+steps without a match are `not_assessable` rather than `missed`. The collector does not
+modify CALDERA's stored output.
+
 ## Use
 
 Prerequisites in the lab: Caldera running in tmux, the scenario bundle installed

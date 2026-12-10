@@ -1,0 +1,10 @@
+id: e550f8d7-a1a2-41f4-8680-47142af1d769
+name: APT29 S1 Step 3 - VM2 Agent
+description: '---'
+objective: 495a9828-cab1-44dd-a0ca-66e58177d8cc
+atomic_ordering:
+- 265e29a5-a14d-4e17-b484-fe1d5d30d0eb
+- d5170a60-3bdc-44e0-9870-a38db5c0cf81
+- c6ad7488-69a4-4155-96ca-5f728d82bdab
+- 49af4d9b-f104-470d-887b-a53385527fc9
+- daf90351-8294-42ed-87d6-4ea7a9f49f1f

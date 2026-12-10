@@ -1,0 +1,28 @@
+# Shareable CALDERA fact source example. Replace the two example123 passwords
+# and verify the VM2 session ID and lab-specific host/share values before use.
+id: 966a69db-9147-4f99-b125-6f7e42c5ad82
+name: APT29 S1 Example Facts
+facts:
+- trait: profile_user
+  value: TestAccount1
+  score: 1
+- trait: pivot_machine_hostname
+  value: NASHUA
+  score: 1
+- trait: pivot.auth.username
+  value: APT29\APT29LabUser
+  score: 1
+- trait: pivot.auth.password
+  value: example123
+  score: 1
+- trait: user.session.id
+  value: '1'
+  score: 1
+- trait: remote.file.share
+  value: \\10.77.29.20\APT29Share
+  score: 1
+- trait: profile_user_password
+  value: example123
+  score: 1
+rules: []
+relationships: []

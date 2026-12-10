@@ -1,0 +1,43 @@
+- tactic: defensive-evasion
+  technique_name: 'Indicator Removal on Host: File Deletion'
+  technique_id: T1070.004
+  name: Artifact Cleanup Lab
+  description: Delete file artifacts left from the operation.
+  executors:
+  - name: psh
+    platform: windows
+    command: '$ErrorActionPreference=''Stop'';$downloads=Join-Path $env:USERPROFILE
+      ''Downloads'';if(Test-Path -LiteralPath $downloads -PathType Container){Get-ChildItem
+      -LiteralPath $downloads -File | Where-Object {$_.Extension -in @(''.pfx'',''.bmp'',''.png'')}
+      | ForEach-Object {$path=$_.FullName;Remove-Item -LiteralPath $path -Force -ErrorAction
+      Stop;Write-Output "Removed: $path"}};$lab=Join-Path $env:PUBLIC ''APT29Lab'';$targets=@((Join-Path
+      $env:APPDATA ''OfficeSupplies.zip''),(Join-Path $env:APPDATA ''OfficeSupplies.7z''),(Join-Path
+      $lab ''upload.ps1''));foreach($path in $targets){if(Test-Path -LiteralPath $path
+      -PathType Leaf){Remove-Item -LiteralPath $path -Force -ErrorAction Stop;Write-Output
+      "Removed: $path"}else{Write-Output "Already absent: $path"}};foreach($name in
+      @(''Keystrokes'',''Screenshot'')){$jobs=@(Get-Job -ErrorAction SilentlyContinue
+      | Where-Object {$_.Name -eq $name});if($jobs.Count -eq 0){Write-Output "No current-session
+      job: $name"};foreach($job in $jobs){Stop-Job -Id $job.Id -ErrorAction Stop;Remove-Job
+      -Id $job.Id -Force -ErrorAction Stop;Write-Output "Removed job: $name"}};Write-Output
+      ''Cleanup completed'';exit 0'
+    code: null
+    language: null
+    build_target: null
+    payloads: []
+    uploads: []
+    timeout: 60
+    parsers: []
+    cleanup: []
+    variations: []
+    additional_info: {}
+  requirements: []
+  privilege: ''
+  repeatable: false
+  buckets:
+  - defensive-evasion
+  additional_info: {}
+  access: {}
+  singleton: false
+  plugin: ''
+  delete_payload: true
+  id: ed19a626-edc2-484c-a6e0-d0863ef7723b

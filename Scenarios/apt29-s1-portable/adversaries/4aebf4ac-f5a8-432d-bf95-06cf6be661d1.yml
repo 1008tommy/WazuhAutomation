@@ -1,0 +1,6 @@
+id: 4aebf4ac-f5a8-432d-bf95-06cf6be661d1
+name: APT29 S1 Step 1 - Lab Test
+description: '---'
+objective: 495a9828-cab1-44dd-a0ca-66e58177d8cc
+atomic_ordering:
+- 53e7c7b6-e063-4e58-8211-6354911a48f5

@@ -1,5 +1,10 @@
 # CALDERA lab scenarios
 
+The [APT29 Scenario 1 portability bundle](apt29-s1-portable/README.md) has
+four adversary definitions, 12 custom abilities, a shareable fact-source
+example, and tools for the eight lab payloads. Source-server checks passed;
+installation and execution on a clean CALDERA server remain unverified.
+
 These five profiles simulate small, repeatable techniques on an isolated Windows test VM. The YAML files in this folder are adversary exports. For another CALDERA server, install the [portable bundle](portable/README.md), which includes the ability definitions, the Thief-Lab fact source, and the required script payload.
 
 ## Before any scenario

